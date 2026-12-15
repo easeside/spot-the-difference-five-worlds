@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spot the Difference — Five Tiny Worlds</title>
+<style>
+  :root{--ink:#243044;--paper:#fff8ec;--accent:#e4572e;--accent2:#17877b;--card:#ffffff}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,'Times New Roman',serif;color:var(--ink);
+    background:radial-gradient(1200px 600px at 20% -10%,#ffe3b3,transparent),
+               radial-gradient(1000px 700px at 110% 10%,#bfe8df,transparent),var(--paper)}
+  header{max-width:1180px;margin:0 auto;padding:28px 20px 6px;text-align:center}
+  h1{margin:0;font-size:clamp(30px,5vw,52px);letter-spacing:.5px}
+  h1 .dot{color:var(--accent)}
+  .sub{margin:8px 0 0;font-style:italic;color:#5b6a82}
+  .bar{max-width:1180px;margin:18px auto 0;padding:0 20px;display:flex;gap:10px;flex-wrap:wrap;
+    align-items:center;justify-content:center;font-family:system-ui,sans-serif}
+  .pill{background:var(--card);border:2px solid #eadfc8;border-radius:999px;padding:8px 16px;
+    font-weight:600;box-shadow:0 2px 0 #eadfc8}
+  .pill b{color:var(--accent)}
+  button{font-family:system-ui,sans-serif;font-weight:700;border:0;border-radius:999px;cursor:pointer;
+    padding:10px 18px;background:var(--accent);color:#fff;box-shadow:0 3px 0 #b23c1c;transition:transform .08s}
+  button:hover{transform:translateY(-1px)} button:active{transform:translateY(2px);box-shadow:none}
+  button.ghost{background:#fff;color:var(--ink);border:2px solid #eadfc8;box-shadow:0 3px 0 #eadfc8}
+  button:disabled{opacity:.45;cursor:default;transform:none}
+  main{max-width:1180px;margin:16px auto 30px;padding:0 20px}
+  .boards{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){.boards{grid-template-columns:1fr}}
+  .board{background:var(--card);border:2px solid #eadfc8;border-radius:18px;padding:12px;
+    box-shadow:0 10px 30px rgba(90,70,30,.12)}
+  .board h2{margin:2px 6px 10px;font-size:16px;font-family:system-ui,sans-serif;letter-spacing:2px;
+    text-transform:uppercase;color:#8a7a55}
+  svg{width:100%;height:auto;display:block;border-radius:12px;cursor:crosshair;touch-action:manipulation}
+  .msg{min-height:28px;text-align:center;font-size:19px;font-style:italic;margin:14px 0 0}
+  .msg.good{color:var(--accent2)} .msg.bad{color:var(--accent)}
+  .dots{display:flex;gap:8px;justify-content:center;margin-top:10px}
+  .dots span{width:14px;height:14px;border-radius:50%;border:2px solid #d8c9a3;background:#fff}
+  .dots span.on{background:var(--accent2);border-color:var(--accent2)}
+  .overlay{position:fixed;inset:0;background:rgba(36,48,68,.55);display:none;place-items:center;padding:20px}
+  .overlay.show{display:grid}
+  .panel{background:var(--paper);border-radius:22px;max-width:480px;width:100%;padding:34px;text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.3)}
+  .panel h2{margin:0 0 8px;font-size:34px}.panel p{color:#5b6a82;line-height:1.55}
+  .stars{font-size:38px;letter-spacing:6px;color:#f2b705;margin:10px 0}
+  footer{text-align:center;color:#8a7a55;font-style:italic;padding:0 20px 34px}
+  .shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Spot the Difference<span class="dot">.</span></h1>
+  <p class="sub">Five tiny worlds. Seven differences hiding in each. Click either picture.</p>
+</header>
+
+<div class="bar">
+  <span class="pill" id="levelPill">Level 1 · Morning Garden</span>
+  <span class="pill">Found <b id="found">0 / 7</b></span>
+  <span class="pill">Time <b id="time">0:00</b></span>
+  <span class="pill">Mistakes <b id="mistakes">0</b></span>
+  <button class="ghost" id="hintBtn">Hint (3)</button>
+  <button class="ghost" id="restartBtn">Restart level</button>
+</div>
+
+<main>
+  <div class="boards" id="boards">
+    <section class="board"><h2>Original</h2><div id="left"></div></section>
+    <section class="board"><h2>Changed</h2><div id="right"></div></section>
+  </div>
+  <p class="msg" id="msg">Take your time. The differences are patient.</p>
+  <div class="dots" id="dots"></div>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="panel">
+    <h2 id="panelTitle">Level complete</h2>
+    <div class="stars" id="stars">★★★</div>
+    <p id="panelText"></p>
+    <button id="nextBtn">Next level</button>
+  </div>
+</div>
+
+<footer>Works fully offline. No accounts, no tracking — just your eyes.</footer>
+
+<script>
+'use strict';
+/* Each level: a palette + 7 differences. A difference is drawn by scene()
+   in its "changed" form on the right board; x/y/r is its click target. */
+const LEVELS=[
+ {name:'Morning Garden',sky:'#bfe6f5',ground:'#8fce6e',hill:'#a9dd8a',sun:'#ffd23f',house:'#fff3d6',roof:'#e4572e',tree:'#2e8b57',accent:'#e4572e'},
+ {name:'Harbour at Dusk',sky:'#f7c59f',ground:'#3d7ea6',hill:'#5b97b5',sun:'#ff8c42',house:'#fdf6e3',roof:'#7c4a2d',tree:'#386641',accent:'#bc4749'},
+ {name:'Snowy Village', sky:'#dceefb',ground:'#ffffff',hill:'#eef6fd',sun:'#ffe9a8',house:'#fff8ec',roof:'#9d4edd',tree:'#2d6a4f',accent:'#4361ee'},
+ {name:'Autumn Lane',   sky:'#fde2c8',ground:'#d9a05b',hill:'#e8b877',sun:'#ffb703',house:'#fff3d6',roof:'#6a4c93',tree:'#c7512c',accent:'#1982c4'},
+ {name:'Moonlit Meadow',sky:'#22304f',ground:'#33523f',hill:'#3f6350',sun:'#f4f1de',house:'#e9e4d8',roof:'#5e548e',tree:'#1b4332',accent:'#ffd166'},
+];
+const DIFFS=[
+ {id:'sun',   x:520,y:78, r:52,label:'the sun changed size'},
+ {id:'cloud', x:150,y:82, r:58,label:'a cloud drifted away'},
+ {id:'bird',  x:330,y:64, r:40,label:'an extra bird appeared'},
+ {id:'window',x:238,y:252,r:40,label:'a window changed colour'},
+ {id:'door',  x:318,y:300,r:42,label:'the door changed colour'},
+ {id:'flower',x:478,y:352,r:44,label:'the flowers changed colour'},
+ {id:'cat',   x:123,y:344,r:62,label:'the cat moved'},
+];
+let level=0,found=new Set(),mistakes=0,hints=3,seconds=0,timer=null,totalMistakes=0,totalSeconds=0;
+
+function scene(p,changed){
+  const d=id=>changed&&DIFFS.some(x=>x.id===id);
+  const sunR=d('sun')?26:40;
+  const win=d('window')?'#ffd23f':'#7ec8e3';
+  const door=d('door')?p.accent:'#8a5a33';
+  const flower=d('flower')?'#9d4edd':'#ef476f';
+  const catX=d('cat')?150:96;
+  let flowers='';
+  for(let i=0;i<9;i++){const x=430+i*18,y=352+((i*37)%26);
+    flowers+=`<g><line x1="${x}" y1="${y+16}" x2="${x}" y2="${y}" stroke="#2e8b57" stroke-width="3"/>
+      <circle cx="${x}" cy="${y-4}" r="7" fill="${flower}"/><circle cx="${x}" cy="${y-4}" r="2.6" fill="#fff3b0"/></g>`;}
+  let stars='';
+  if(level===4)for(let i=0;i<46;i++){const x=(i*137)%600,y=(i*61)%190+8;
+    stars+=`<circle cx="${x}" cy="${y}" r="${1+(i%3)*.7}" fill="#fff" opacity=".85"/>`;}
+  return `<svg viewBox="0 0 600 420" role="img" aria-label="${p.name} scene">
+  <rect width="600" height="420" fill="${p.sky}"/>${stars}
+  <circle cx="520" cy="78" r="${sunR}" fill="${p.sun}"/>
+  <circle cx="520" cy="78" r="${sunR+14}" fill="${p.sun}" opacity=".25"/>
+  ${d('cloud')?'':`<g fill="#ffffff" opacity=".95"><ellipse cx="130" cy="86" rx="52" ry="24"/>
+    <ellipse cx="172" cy="72" rx="40" ry="22"/><ellipse cx="94" cy="74" rx="34" ry="18"/></g>`}
+  <g fill="#ffffff" opacity=".9"><ellipse cx="392" cy="112" rx="44" ry="19"/><ellipse cx="426" cy="100" rx="32" ry="17"/></g>
+  <path d="M286 66 q10-10 20 0 q10-10 20 0" fill="none" stroke="#33415c" stroke-width="3.4" stroke-linecap="round"/>
+  ${d('bird')?`<path d="M316 44 q9-9 18 0 q9-9 18 0" fill="none" stroke="#33415c" stroke-width="3.4" stroke-linecap="round"/>`:''}
+  <ellipse cx="90" cy="430" rx="330" ry="150" fill="${p.hill}"/>
+  <ellipse cx="540" cy="440" rx="320" ry="160" fill="${p.hill}" opacity=".75"/>
+  <rect y="330" width="600" height="90" fill="${p.ground}"/>
+  <g><rect x="196" y="196" width="168" height="140" rx="6" fill="${p.house}"/>
+    <path d="M182 202 L280 118 L378 202 Z" fill="${p.roof}"/>
+    <rect x="326" y="138" width="24" height="44" fill="#b08968"/>
+    <rect x="216" y="230" width="44" height="44" rx="5" fill="${win}" stroke="#8a5a33" stroke-width="4"/>
+    <line x1="238" y1="230" x2="238" y2="274" stroke="#8a5a33" stroke-width="3"/>
+    <rect x="296" y="252" width="46" height="84" rx="20" fill="${door}"/>
+    <circle cx="332" cy="296" r="4.5" fill="#ffd23f"/></g>
+  <g><rect x="440" y="252" width="18" height="86" rx="7" fill="#7f5539"/>
+    <circle cx="449" cy="214" r="58" fill="${p.tree}"/><circle cx="408" cy="244" r="38" fill="${p.tree}"/>
+    <circle cx="492" cy="244" r="38" fill="${p.tree}"/>
+    <circle cx="428" cy="200" r="7" fill="${p.accent}"/><circle cx="466" cy="228" r="7" fill="${p.accent}"/>
+    <circle cx="446" cy="262" r="7" fill="${p.accent}"/></g>
+  <g><rect x="52" y="266" width="14" height="70" rx="6" fill="#7f5539"/>
+    <circle cx="59" cy="232" r="44" fill="${p.tree}"/><circle cx="30" cy="256" r="28" fill="${p.tree}"/>
+    <circle cx="88" cy="256" r="28" fill="${p.tree}"/></g>
+  ${flowers}
+  <g transform="translate(${catX},344)"><ellipse cx="0" cy="14" rx="26" ry="15" fill="#33415c"/>
+    <circle cx="24" cy="2" r="13" fill="#33415c"/>
+    <path d="M15-8 l3-11 8 7 M28-9 l6-9 5 10" fill="#33415c"/>
+    <path d="M-24 10 q-20-4-16-24" fill="none" stroke="#33415c" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="28" cy="0" r="2.2" fill="#ffd23f"/></g>
+  <g id="marks"></g></svg>`;
+}
+const $=id=>document.getElementById(id);
+function fmt(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function render(){
+  const p=LEVELS[level];
+  $('left').innerHTML=scene(p,false); $('right').innerHTML=scene(p,true);
+  $('levelPill').textContent=`Level ${level+1} · ${p.name}`;
+  $('found').textContent=`${found.size} / 7`;
+  $('mistakes').textContent=mistakes;
+  $('hintBtn').textContent=`Hint (${hints})`; $('hintBtn').disabled=hints===0;
+  $('dots').innerHTML=DIFFS.map(d=>`<span class="${found.has(d.id)?'on':''}"></span>`).join('');
+  for(const side of['left','right']){
+    const svg=$(side).querySelector('svg');
+    const marks=svg.querySelector('#marks');
+    for(const d of DIFFS)if(found.has(d.id))
+      marks.innerHTML+=`<circle cx="${d.x}" cy="${d.y}" r="${Math.min(d.r,44)}" fill="none"
+        stroke="#17877b" stroke-width="5" stroke-dasharray="10 7"/>`;
+    svg.addEventListener('click',e=>{
+      const r=svg.getBoundingClientRect();
+      guess((e.clientX-r.left)/r.width*600,(e.clientY-r.top)/r.height*420);
+    });
+  }
+}
+function say(text,cls){const m=$('msg');m.textContent=text;m.className='msg '+(cls||'');}
+function guess(x,y){
+  const hit=DIFFS.find(d=>!found.has(d.id)&&Math.hypot(x-d.x,y-d.y)<=d.r);
+  if(hit){found.add(hit.id);say(`Found it — ${hit.label}.`,'good');render();
+    if(found.size===7)finish();return;}
+  if(DIFFS.some(d=>found.has(d.id)&&Math.hypot(x-d.x,y-d.y)<=d.r)){say('That one is already circled.');return;}
+  mistakes++;say('Not there. Look for what changed, not what is pretty.','bad');
+  $('boards').classList.remove('shake');void $('boards').offsetWidth;$('boards').classList.add('shake');
+  render();
+}
+function startTimer(){clearInterval(timer);timer=setInterval(()=>{seconds++;$('time').textContent=fmt(seconds);},1000);}
+function startLevel(){found=new Set();mistakes=0;hints=3;seconds=0;$('time').textContent='0:00';
+  say('Take your time. The differences are patient.');render();startTimer();}
+function finish(){
+  clearInterval(timer);totalMistakes+=mistakes;totalSeconds+=seconds;
+  const stars=mistakes===0&&hints===3?3:(mistakes<=3?2:1);
+  $('stars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
+  const last=level===LEVELS.length-1;
+  $('panelTitle').textContent=last?'All five worlds solved':'Level complete';
+  $('panelText').textContent=last
+    ?`Total time ${fmt(totalSeconds)}, ${totalMistakes} mistakes across five levels. Sharp eyes.`
+    :`${LEVELS[level].name} solved in ${fmt(seconds)} with ${mistakes} mistake${mistakes===1?'':'s'}.`;
+  $('nextBtn').textContent=last?'Play again':'Next level';
+  $('overlay').classList.add('show');
+}
+$('hintBtn').addEventListener('click',()=>{
+  const left=DIFFS.filter(d=>!found.has(d.id));if(!left.length||!hints)return;
+  hints--;const d=left[Math.floor(Math.random()*left.length)];
+  say(`Hint: look ${d.y<150?'near the sky':d.x<200?'on the left side':d.x>400?'on the right side':'around the house'}.`);
+  render();
+});
+$('restartBtn').addEventListener('click',startLevel);
+$('nextBtn').addEventListener('click',()=>{
+  $('overlay').classList.remove('show');
+  if(level===LEVELS.length-1){level=0;totalMistakes=0;totalSeconds=0;}else level++;
+  startLevel();
+});
+startLevel();
+</script>
+</body>
+</html>
